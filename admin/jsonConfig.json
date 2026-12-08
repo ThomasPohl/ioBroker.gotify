@@ -22,7 +22,9 @@
                 },
                 "token": {
                     "newLine": true,
-                    "type": "text",
+                    "type": "password",
+                    "repeat": false,
+                    "visible": true,
                     "xs": 12,
                     "sm": 12,
                     "md": 8,
