@@ -22,8 +22,8 @@ Blockly.Words['gotify_tooltip'] = {
     de: 'Sende eine Meldung über gotify',
 };
 Blockly.Words['gotify_help'] = {
-    en: 'https://github.com/ThomasPohl/ioBroker.gotify/blob/master/README.md',
-    de: 'https://github.com/ThomasPohl/ioBroker.gotify/blob/master/README.md',
+    en: 'https://github.com/ThomasPohl/ioBroker.gotify/blob/main/README.md',
+    de: 'https://github.com/ThomasPohl/ioBroker.gotify/blob/main/README.md',
 };
 
 Blockly.Sendto.blocks['gotify'] =
@@ -53,12 +53,6 @@ Blockly.Blocks['gotify'] = {
                     var n = parseInt(m[1], 10);
                     options.push([`gotify.${n}`, `.${n}`]);
                 }
-            }
-        }
-
-        if (!options.length) {
-            for (var u = 0; u <= 4; u++) {
-                options.push([`gotify.${u}`, `.${u}`]);
             }
         }
 
@@ -112,12 +106,12 @@ var gotifyGenerator = function (block) {
     var message = Blockly.JavaScript.valueToCode(block, 'MESSAGE', Blockly.JavaScript.ORDER_ATOMIC);
     var text = '{\n';
 
-    var value = parseInt(block.getFieldValue('PRIORITY'), 10);
-    if (value) {
-        text += `   priority: ${value},\n`;
+    var priority = parseInt(block.getFieldValue('PRIORITY'), 10);
+    if (!isNaN(priority)) {
+        text += `   priority: ${priority},\n`;
     }
 
-    value = Blockly.JavaScript.valueToCode(block, 'TITLE', Blockly.JavaScript.ORDER_ATOMIC);
+    var value = Blockly.JavaScript.valueToCode(block, 'TITLE', Blockly.JavaScript.ORDER_ATOMIC);
     if (value) {
         text += `   title: ${value},\n`;
     }

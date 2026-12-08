@@ -102,6 +102,42 @@ describe('Gotify adapter', () => {
         expect(adapter.sendTo.firstCall.args[2]).to.deep.equal({ sent: false });
     });
 
+    it('formats notification-manager messages without leading whitespace', async () => {
+        const adapter = createAdapter();
+
+        await adapter.onMessage({
+            command: 'sendNotification',
+            message: {
+                host: 'system.host.iobroker',
+                severity: 'alert',
+                category: {
+                    name: 'Disk space',
+                    description: 'Low disk space',
+                    instances: {
+                        'system.adapter.admin.0': {
+                            messages: [
+                                { ts: 1, message: 'older' },
+                                { ts: 2, message: 'newer' },
+                            ],
+                        },
+                    },
+                },
+            },
+            from: 'system.host.iobroker',
+            callback: 1,
+        });
+
+        const body = axiosPostStub.firstCall.args[1];
+        const lines = body.message.split('\n');
+        expect(body.title).to.equal('Disk space');
+        expect(body.priority).to.equal(10);
+        expect(lines[0]).to.equal('Low disk space');
+        expect(lines[1]).to.equal('system.host.iobroker:');
+        expect(lines[2]).to.match(/^admin\.0: .* newer$/);
+        expect(lines).to.have.length(3);
+        expect(adapter.sendTo.firstCall.args[2]).to.deep.equal({ sent: true });
+    });
+
     it('checks server availability without logging the configured token', async () => {
         const adapter = createAdapter();
 
