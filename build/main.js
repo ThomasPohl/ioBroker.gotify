@@ -23,6 +23,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 var utils = __toESM(require("@iobroker/adapter-core"));
 var import_axios = __toESM(require("axios"));
+var import_help = require("./lib/help");
 class Gotify extends utils.Adapter {
   constructor(options = {}) {
     super({
@@ -81,6 +82,12 @@ class Gotify extends utils.Adapter {
     }
   }
   async onMessage(obj) {
+    if (typeof obj === "object" && obj.command === "help") {
+      if (obj.callback) {
+        this.sendTo(obj.from, obj.command, { help: import_help.HELP, commands: import_help.COMMANDS }, obj.callback);
+      }
+      return;
+    }
     if (typeof obj === "object" && obj.message) {
       if (obj.command === "send") {
         const sent = await this.sendMessage(obj.message);
