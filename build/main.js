@@ -109,10 +109,7 @@ class Gotify extends utils.Adapter {
     const readableInstances = Object.entries(instances).map(
       ([instance, entry]) => `${instance.substring("system.adapter.".length)}: ${this.getLatestMessage(entry.messages)}`
     );
-    const text = `${notification.category.description}
-        ${notification.host}:
-        ${readableInstances.join("\n")}
-            `;
+    const text = [notification.category.description, `${notification.host}:`, ...readableInstances].join("\n");
     return {
       message: text,
       title: notification.category.name,

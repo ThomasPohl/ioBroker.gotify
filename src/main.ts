@@ -29,10 +29,6 @@ class Gotify extends utils.Adapter {
      * Is called when databases are connected and adapter received configuration.
      */
     private async onReady(): Promise<void> {
-        // Initialize your adapter here
-
-        // The adapters config (in the instance object everything under the attribute "native") is accessible via
-        // this.config:
         await this.setState('info.connection', false, true);
         if (this.config.token && (!this.supportsFeature || !this.supportsFeature('ADAPTER_AUTO_DECRYPT_NATIVE'))) {
             this.config.token = this.decrypt(this.config.token);
@@ -117,16 +113,13 @@ class Gotify extends utils.Adapter {
     }
 
     private formatNotification(notification: any): GotifyMessage {
-        const instances = notification.category.instances as Map<string, any>;
+        const instances = notification.category.instances as Record<string, any>;
         const readableInstances = Object.entries(instances).map(
             ([instance, entry]) =>
                 `${instance.substring('system.adapter.'.length)}: ${this.getLatestMessage(entry.messages)}`,
         );
 
-        const text = `${notification.category.description}
-        ${notification.host}:
-        ${readableInstances.join('\n')}
-            `;
+        const text = [notification.category.description, `${notification.host}:`, ...readableInstances].join('\n');
 
         return {
             message: text,

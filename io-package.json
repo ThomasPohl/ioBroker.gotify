@@ -135,8 +135,8 @@
     },
     "platform": "Javascript/Node.js",
     "icon": "gotify.png",
-    "extIcon": "https://raw.githubusercontent.com/ThomasPohl/ioBroker.gotify/master/admin/gotify.png",
-    "readme": "https://github.com/ThomasPohl/ioBroker.gotify/blob/master/README.md",
+    "extIcon": "https://raw.githubusercontent.com/ThomasPohl/ioBroker.gotify/main/admin/gotify.png",
+    "readme": "https://github.com/ThomasPohl/ioBroker.gotify/blob/main/README.md",
     "loglevel": "info",
     "mode": "daemon",
     "type": "messaging",
@@ -191,7 +191,9 @@
           "fr": "Connecté au serveur Gotify",
           "it": "Collegato al server Gotify",
           "es": "Conectado al servidor Gotify",
-          "pl": "Łączy się z serwerem Gotify"
+          "pl": "Łączy się z serwerem Gotify",
+          "uk": "Підключення до сервера Gotify",
+          "zh-cn": "与 Gotify 服务器的连接"
         },
         "type": "boolean",
         "role": "indicator.connected",
@@ -207,7 +209,16 @@
       "common": {
         "name": {
           "en": "Last successful message",
-          "de": "Letzter erfolgreicher Versand"
+          "de": "Letzter erfolgreicher Versand",
+          "ru": "Последнее успешное сообщение",
+          "pt": "Última mensagem enviada com sucesso",
+          "nl": "Laatste succesvol verzonden bericht",
+          "fr": "Dernier message envoyé avec succès",
+          "it": "Ultimo messaggio inviato con successo",
+          "es": "Último mensaje enviado correctamente",
+          "pl": "Ostatnia pomyślnie wysłana wiadomość",
+          "uk": "Останнє успішно надіслане повідомлення",
+          "zh-cn": "上次成功发送的消息"
         },
         "type": "number",
         "role": "value.time",
@@ -223,7 +234,16 @@
       "common": {
         "name": {
           "en": "Last error",
-          "de": "Letzter Fehler"
+          "de": "Letzter Fehler",
+          "ru": "Последняя ошибка",
+          "pt": "Último erro",
+          "nl": "Laatste fout",
+          "fr": "Dernière erreur",
+          "it": "Ultimo errore",
+          "es": "Último error",
+          "pl": "Ostatni błąd",
+          "uk": "Остання помилка",
+          "zh-cn": "最后一个错误"
         },
         "type": "string",
         "role": "text",
