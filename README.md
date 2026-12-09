@@ -28,6 +28,7 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 - (Thomas Pohl) Notification-manager messages no longer contain leading whitespace
 - (Thomas Pohl) The token is shown as a password field in the instance settings
 - (Thomas Pohl) Documentation updated
+- (@GermanBluefox) Added the message "help": a description of all messages for AI agents (e.g. pi-agent), and common.supportedMessages.help
 
 ### 0.6.1 (2026-10-25)
 
@@ -144,6 +145,12 @@ sendTo('gotify.0', 'send', { message: 'Hello' }, result => {
 The adapter supports the ioBroker notification manager. Select a gotify instance in the notification manager to
 receive system notifications (e.g. low disk space) on your phone. The severity is mapped to a Gotify priority:
 `notify` = 1, `info` = 4, `alert` = 10.
+
+### Messages for scripts and AI agents
+
+`sendTo('gotify.0', 'help', {})` answers `{ help, commands }`: `help` describes the commands with their parameters
+in English, for AI agents (e.g. ioBroker.pi-agent) and script authors; `commands` lists every command with `write`
+(`true` when it sends something).
 
 ## States
 
