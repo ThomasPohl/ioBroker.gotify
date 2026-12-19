@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "gotify",
-    "version": "0.6.1",
+    "version": "0.7.0",
     "news": {
+      "0.7.0": {
+        "en": "Blockly now sends the priority \"minimum\" (0) instead of falling back to the application default\nNotification-manager messages no longer contain leading whitespace\nThe token is shown as a password field in the instance settings\nDocumentation updated\nAdded the message \"help\": a description of all messages for AI agents (e.g. pi-agent), and common.supportedMessages.help",
+        "de": "Blockly sendet jetzt die Priorität „Minimum“ (0) statt auf die Standardanwendung\nSMS-Nachrichten enthalten kein führendes Leerzeichen mehr\nDas Token wird in den Instanzeinstellungen als Passwort angezeigt\nUnterlagen aktualisiert\nNachricht „help“ hinzugefügt: Beschreibung aller Nachrichten für KI-Agenten (z. B. pi-agent) und common.supportedMessages.Help",
+        "ru": "Теперь Blockly отправляет приоритет «минимум» (0) вместо возврата к стандартному приложению\nСообщения диспетчера уведомлений больше не содержат начальных пробелов\nТокен отображается в виде поля пароля в настройках экземпляра\nДокументация обновлена\nДобавлено сообщение «help»: описание всех сообщений для агентов искусственного интеллекта (например, pi-agent) и common.supportedMessages.help",
+        "pt": "O Blockly agora envia a prioridade “mínima” (0) em vez de voltar ao padrão do aplicativo\nAs mensagens do Notification Manager não têm mais espaços à esquerda\nO token é exibido como senha nas configurações da instância.\nDocumentação atualizada\nAdicionou a mensagem “help”: uma descrição de todas as mensagens dos agentes de IA (p. ex. pi-agent) e common.supportedMessages.help",
+        "nl": "Blockly stuurt nu de prioriteit „minimum” (0) in plaats van terug te vallen naar de standaardinstelling van de toepassing\nBerichten van de Notificatiebeheerder bevatten niet langer voorloopwitruimte\nHet token wordt weergegeven als een wachtwoordveld in de instantie-instellingen\nDocumentatie bijgewerkt\nHet bericht „help” toegevoegd: een beschrijving van alle berichten voor AI-agenten (bijv. pi-agent) en Common.SupportedMessages.help",
+        "fr": "Blockly envoie désormais la priorité « minimale » (0) au lieu de revenir à la valeur par défaut\nLes messages du Notification-Manager ne contiennent plus d'espaces\nLe jeton apparaît comme mot de passe dans les paramètres de l'instance\nDocumentation mise à jour\nAjout du message « help » : description de tous les messages des agents IA (p.ex. pi-agent) et common.supportedMessages.help",
+        "it": "Blockly ora invia la priorità «minima» (0) invece di tornare all'applicazione predefinita\nI messaggi di Notification Manager non contengono più spazi iniziali\nIl token è indicato come password nelle impostazioni\nDocumentazione aggiornata\nAggiunto «help»: una descrizione di tutti i messaggi per gli agenti AI (ad es. pi-agent) e common.supportedmessages.help",
+        "es": "Blockly envía ahora la prioridad «mínima» (0) en lugar de volver al valor por defecto de la aplicación\nLos mensajes del gestor de notificaciones ya no contienen espacios en blanco\nEl token aparece como contraseña en la configuración de la instancia\nDocumentación actualizada\nAñadió el mensaje «help»: una descripción de todos los mensajes de los agentes de IA (p. ej. pi-agent) y common.SupportedMessages.Help",
+        "pl": "Blockly wysyła teraz priorytet „minimum” (0) zamiast wracać do domyślnej aplikacji\nWiadomości menedżera powiadomień nie zawierają już wiodących białych spacji\nToken jest wyświetlany jako pole hasła w ustawieniach instancji\nDokumentacja zaktualizowana\nDodano komunikat „help”: opis wszystkich wiadomości dla agentów AI (np. pi-agent) oraz common.supportedMessages.help",
+        "uk": "Тепер Blockly надсилає пріоритет «мінімум» (0) замість того, щоб повернутися до програми за замовчуванням\nПовідомлення менеджера сповіщень більше не містять пробілів на початку\nТокен відображається як поле пароля в налаштуваннях екземпляра\nДокументація оновлена\nДодано повідомлення «help»: опис всіх повідомлень для агентів AI (наприклад, pi-agent) та common.supportedMessages.help",
+        "zh-cn": "Blockly 现在发送优先级 “最小值” (0)，而不是回退到应用程序默认值\n通知管理器消息不再包含前导空格\n该令牌在实例设置中显示为密码字段\n文档已更新\n添加了 “帮助” 消息：对 AI 代理（例如 pi-agent）的所有消息的描述，以及 common.supportedMessages.Help"
+      },
       "0.6.1": {
         "en": "Fix Blockly generator registration for compatibility with current Blockly versions",
         "de": "Fixiere die Blockly Generator-Registrierung für aktuelle Blockly Versionen",
@@ -80,19 +93,6 @@
         "pl": "Zoptymalizowane zachowanie podczas uruchamiania, gdy adapter nie jest skonfigurowany",
         "uk": "Оптимізовано поведінку при запуску, коли адаптер не налаштовано",
         "zh-cn": "优化未配置适配器时的启动行为"
-      },
-      "0.2.0": {
-        "en": "Added timeout for http calls and updated dependency versions",
-        "de": "Timeout für http-Aufrufe hinzugefügt und Abhängigkeitsversionen aktualisiert",
-        "ru": "Добавлен тайм-аут для http-вызовов и обновлены версии зависимостей.",
-        "pt": "Adicionado tempo limite para chamadas http e versões de dependência atualizadas",
-        "nl": "Time-out toegevoegd voor http-oproepen en bijgewerkte afhankelijkheidsversies",
-        "fr": "Ajout d'un délai d'attente pour les appels http et mises à jour des versions de dépendance",
-        "it": "Aggiunto timeout per le chiamate http e versioni aggiornate delle dipendenze",
-        "es": "Tiempo de espera agregado para llamadas http y versiones de dependencia actualizadas",
-        "pl": "Dodano limit czasu dla wywołań HTTP i zaktualizowano wersje zależności",
-        "uk": "Додано час очікування для http-викликів і оновлені версії залежностей",
-        "zh-cn": "添加了 http 调用的超时并更新了依赖版本"
       }
     },
     "titleLang": {
