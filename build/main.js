@@ -58,10 +58,9 @@ class Gotify extends utils.Adapter {
     }
   }
   async encryptPrivateKeyIfNeeded() {
-    var _a;
     const instanceId = `system.adapter.${this.name}.${this.instance}`;
     const instanceObject = await this.getForeignObjectAsync(instanceId);
-    const storedToken = (_a = instanceObject == null ? void 0 : instanceObject.native) == null ? void 0 : _a.token;
+    const storedToken = instanceObject?.native?.token;
     if (instanceObject && typeof storedToken === "string" && storedToken.length > 0 && !storedToken.startsWith("$/aes")) {
       instanceObject.native.token = this.encrypt(storedToken);
       await this.extendForeignObjectAsync(instanceId, instanceObject);
