@@ -1,9 +1,17 @@
 {
-    "Main settings": "Gotify 的适配器设置",
-    "Url": "网址",
+    "alias": "别名",
+    "aliasHelp": "脚本和 Blockly 用于选择此令牌的名称，例如 \"alarm\"",
+    "aliasRequired": "请输入别名",
     "gotify adapter settings": "gotify 的适配器设置",
+    "isDefault": "默认",
+    "isDefaultHelp": "消息未指定别名时使用的令牌。未标记时使用第一行。",
+    "Main settings": "Gotify 的适配器设置",
+    "onlyOneDefault": "只能有一个默认令牌",
     "token": "应用令牌",
     "tokenHelp": "在 Gotify 中创建的应用程序的令牌。您可以在 Gotify Web 界面中创建新应用程序。",
+    "tokens": "Gotify 应用程序",
+    "tokensHelp": "每个 Gotify 应用程序一行。脚本和 Blockly 通过别名选择令牌；未指定别名时使用默认令牌。",
+    "Url": "网址",
     "url": "网址",
     "urlHelp": "Gotify 服务器的 URL。示例：http://gotify.example.com:8080"
 }

@@ -1,9 +1,17 @@
 {
-    "Main settings": "Paramètres de l'adaptateur pour gotify",
-    "Url": "URL",
+    "alias": "Alias",
+    "aliasHelp": "Nom utilisé dans les scripts et Blockly pour choisir ce jeton, p. ex. \"alarm\"",
+    "aliasRequired": "Veuillez saisir un alias",
     "gotify adapter settings": "Paramètres de l'adaptateur pour gotify",
+    "isDefault": "Par défaut",
+    "isDefaultHelp": "Jeton utilisé lorsqu'un message n'indique pas d'alias. Sans marque, la première ligne est utilisée.",
+    "Main settings": "Paramètres de l'adaptateur pour gotify",
+    "onlyOneDefault": "Un seul jeton peut être celui par défaut",
     "token": "Jeton d'application",
     "tokenHelp": "Jeton de l'application créée dans Gotify. Vous pouvez créer une nouvelle application dans l'interface Web Gotify.",
+    "tokens": "Applications Gotify",
+    "tokensHelp": "Une ligne par application Gotify. Les scripts et Blockly choisissent un jeton par son alias ; sans alias, le jeton par défaut est utilisé.",
+    "Url": "URL",
     "url": "URL",
     "urlHelp": "URL du serveur Gotify. Exemple : http://gotify.example.com:8080"
 }

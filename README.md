@@ -21,6 +21,12 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+- (Thomas Pohl) Several Gotify applications per instance: the settings hold a table of tokens with an alias and a default token; scripts and Blockly select a token by its alias (#309)
+- (Thomas Pohl) The single token of older versions is moved into the token table on the first start
+- (Thomas Pohl) Requires js-controller >= 7.2.4 and admin >= 8.1.0, which encrypt the tokens of the table
+
 ### 0.7.0 (2026-12-19)
 
 - (Thomas Pohl) Blockly now sends the priority "minimum" (0) instead of falling back to the application default
@@ -55,8 +61,8 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 ## Requirements
 
 - Node.js >= 22
-- js-controller >= 6.0.11
-- Admin >= 7.6.20
+- js-controller >= 7.2.4
+- Admin >= 8.1.0
 - A running [Gotify server](https://gotify.net/docs/install)
 
 ## Installation
@@ -65,7 +71,8 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 
 - Log in to the Gotify web interface with your user
 - Create an application for ioBroker
-- Note the token of the new application
+- Note the token of the new application. If you want to send to several applications (e.g. "Alarm" and "Weather"),
+  create one application per topic in Gotify
   ![new application](img/newApplication.png)
 
 ### In ioBroker
@@ -73,9 +80,11 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 - Open the adapter list in the ioBroker admin and install the **gotify** adapter
 - Create a new instance of the adapter
 - Enter the URL of your Gotify server, e.g. `http://gotify.example.com:8080`
-- Enter the token of the previously created application
+- Add one row per Gotify application to the token table: an alias (e.g. `alarm`) and the token
+- Mark one row as **Default**. Messages without an alias use this token; without a mark the first row is used
 
-The token is stored encrypted.
+The tokens are stored encrypted. When you update from a version with a single token, the token of the settings is moved
+into the table on the first start, with the alias `default`.
 
 ## Usage
 
@@ -84,7 +93,8 @@ The token is stored encrypted.
 To send messages using Blockly, add the gotify block to your script:
 ![Blockly](img/gotify.blockly.png)
 
-The block lets you choose the instance, the format, the priority and an optional title.
+The block lets you choose the instance, the format, the priority, an optional title and an optional token alias.
+Without an alias the default token of the instance is used.
 If you choose Markdown as format, you can use [Markdown](https://guides.github.com/features/mastering-markdown/) to format your messages.
 
 ### JavaScript
@@ -98,7 +108,18 @@ sendTo('gotify.0', 'send', {
 });
 ```
 
-Send a message with a custom token (overrides the configured default token, JavaScript only):
+Send a message to another application of the settings by its alias:
+
+```javascript
+sendTo('gotify.0', 'send', {
+    title: 'Alarm',
+    message: 'Motion in the garden',
+    priority: 8,
+    alias: 'alarm',
+});
+```
+
+Send a message with a token that is not in the settings (wins over `alias`, JavaScript only):
 
 ```javascript
 sendTo('gotify.0', 'send', {
@@ -118,7 +139,8 @@ Parameters of the `send` command:
 | `title`       | no       | Title of the notification. Gotify uses the application name if omitted            |
 | `priority`    | no       | 0 to 10. Gotify uses the default priority of the application if omitted           |
 | `contentType` | no       | `text/plain` (default) or `text/markdown`                                         |
-| `token`       | no       | Token of another Gotify application. Overrides the token of the instance settings |
+| `alias`       | no       | Alias of a token of the instance settings (not case sensitive). Without it the default token is used. An unknown alias sends nothing |
+| `token`       | no       | Token of another Gotify application. Wins over `alias` and the token of the instance settings |
 
 Blockly offers the priorities minimum (0), low (1), default (4), high (8) and critical (10).
 How a priority is shown depends on the client. In the Android app, 0 creates no notification, 1-3 a silent one,
