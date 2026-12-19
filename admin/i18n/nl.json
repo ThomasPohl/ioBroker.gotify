@@ -1,9 +1,17 @@
 {
-    "Main settings": "Adapterinstellingen voor gotify",
-    "Url": "Url",
+    "alias": "Alias",
+    "aliasHelp": "Naam waarmee scripts en Blockly dit token kiezen, bijv. \"alarm\"",
+    "aliasRequired": "Voer een alias in",
     "gotify adapter settings": "Adapterinstellingen voor gotify",
+    "isDefault": "Standaard",
+    "isDefaultHelp": "Token dat wordt gebruikt als een bericht geen alias noemt. Zonder markering wordt de eerste rij gebruikt.",
+    "Main settings": "Adapterinstellingen voor gotify",
+    "onlyOneDefault": "Slechts één token kan het standaardtoken zijn",
     "token": "Token van toepassing",
     "tokenHelp": "Token van de applicatie gemaakt in Gotify. U kunt een nieuwe applicatie maken in de Gotify-webinterface.",
+    "tokens": "Gotify-applicaties",
+    "tokensHelp": "Eén rij per Gotify-applicatie. Scripts en Blockly kiezen een token via zijn alias; zonder alias wordt het standaardtoken gebruikt.",
+    "Url": "Url",
     "url": "URL",
     "urlHelp": "URL van de Gotify-server. Voorbeeld: http://gotify.example.com:8080"
 }

@@ -20,18 +20,51 @@
                     "label": "url",
                     "help": "urlHelp"
                 },
-                "token": {
+                "tokens": {
                     "newLine": true,
-                    "type": "password",
-                    "repeat": false,
-                    "visible": true,
+                    "type": "table",
                     "xs": 12,
                     "sm": 12,
-                    "md": 8,
-                    "lg": 8,
-                    "xl": 8,
-                    "label": "token",
-                    "help": "tokenHelp"
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "label": "tokens",
+                    "help": "tokensHelp",
+                    "uniqueColumns": ["alias"],
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "isDefault",
+                            "width": "10%",
+                            "title": "isDefault",
+                            "tooltip": "isDefaultHelp",
+                            "default": false,
+                            "validator": "!data.isDefault || (globalData.tokens || []).filter(t => t && t.isDefault).length <= 1",
+                            "validatorErrorText": "onlyOneDefault",
+                            "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "alias",
+                            "width": "30%",
+                            "title": "alias",
+                            "tooltip": "aliasHelp",
+                            "default": "",
+                            "validator": "!!(data.alias && data.alias.trim())",
+                            "validatorErrorText": "aliasRequired",
+                            "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "password",
+                            "attr": "token",
+                            "width": "60%",
+                            "title": "token",
+                            "tooltip": "tokenHelp",
+                            "repeat": false,
+                            "visible": true,
+                            "default": ""
+                        }
+                    ]
                 }
             }
         }

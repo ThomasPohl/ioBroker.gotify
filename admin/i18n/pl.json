@@ -1,9 +1,17 @@
 {
-    "Main settings": "Ustawienia adaptera dla Gotify",
-    "Url": "adres URL",
+    "alias": "Alias",
+    "aliasHelp": "Nazwa, którą skrypty i Blockly wybierają ten token, np. \"alarm\"",
+    "aliasRequired": "Wprowadź alias",
     "gotify adapter settings": "Ustawienia adaptera dla gotify",
+    "isDefault": "Domyślny",
+    "isDefaultHelp": "Token używany, gdy wiadomość nie podaje aliasu. Bez zaznaczenia używany jest pierwszy wiersz.",
+    "Main settings": "Ustawienia adaptera dla Gotify",
+    "onlyOneDefault": "Tylko jeden token może być domyślny",
     "token": "Token aplikacji",
     "tokenHelp": "Token aplikacji utworzonej w Gotify. Możesz utworzyć nową aplikację w interfejsie internetowym Gotify.",
+    "tokens": "Aplikacje Gotify",
+    "tokensHelp": "Jeden wiersz na aplikację Gotify. Skrypty i Blockly wybierają token po jego aliasie; bez aliasu używany jest token domyślny.",
+    "Url": "adres URL",
     "url": "Adres URL",
     "urlHelp": "Adres URL serwera Gotify. Przykład: http://gotify.example.com:8080"
 }

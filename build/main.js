@@ -39,15 +39,13 @@ class Gotify extends utils.Adapter {
    */
   async onReady() {
     await this.setState("info.connection", false, true);
-    if (this.config.token && (!this.supportsFeature || !this.supportsFeature("ADAPTER_AUTO_DECRYPT_NATIVE"))) {
-      this.config.token = this.decrypt(this.config.token);
-    }
-    await this.encryptPrivateKeyIfNeeded();
-    if (this.config.url && this.config.token) {
+    await this.migrateLegacyToken();
+    await this.encryptStoredTokensIfNeeded();
+    if (this.config.url && this.getDefaultToken()) {
       try {
         await import_axios.default.get(`${this.config.url.replace(/\/+$/, "")}/health`, { timeout: 1e3 });
         await this.setState("info.connection", true, true);
-        this.log.info("Gotify adapter configured");
+        this.log.info(`Gotify adapter configured with ${this.getTokens().length} token(s)`);
       } catch (error) {
         const errorMessage = this.getSafeErrorMessage(error);
         await this.setState("info.lastError", errorMessage, true);
@@ -57,15 +55,92 @@ class Gotify extends utils.Adapter {
       this.log.warn("Gotify adapter not configured");
     }
   }
-  async encryptPrivateKeyIfNeeded() {
+  /**
+   * Moves the single token of older versions into the token table as the default token "default".
+   * `updateConfig` stores it encrypted (encryptedNative `tokens.token`); the controller restarts the instance.
+   */
+  async migrateLegacyToken() {
+    const legacyToken = this.config.token;
+    if (!legacyToken || this.getTokens().length > 0) {
+      return;
+    }
+    const tokens = [{ alias: "default", token: legacyToken, isDefault: true }];
+    try {
+      await this.updateConfig({ tokens, token: "" });
+      this.config.tokens = tokens;
+      this.config.token = "";
+      this.log.info('Moved the token of the settings into the token table with the alias "default"');
+    } catch (error) {
+      this.log.warn(`Could not move the token into the token table: ${error?.message ?? error}`);
+    }
+  }
+  /**
+   * Safety net for tokens that were stored as plain text, e.g. with `iobroker object set` of an old js-controller:
+   * the controller would decrypt the plain text on the next start and the token would be garbage.
+   * Admin stores them encrypted itself.
+   */
+  async encryptStoredTokensIfNeeded() {
     const instanceId = `system.adapter.${this.name}.${this.instance}`;
     const instanceObject = await this.getForeignObjectAsync(instanceId);
-    const storedToken = instanceObject?.native?.token;
-    if (instanceObject && typeof storedToken === "string" && storedToken.length > 0 && !storedToken.startsWith("$/aes")) {
-      instanceObject.native.token = this.encrypt(storedToken);
-      await this.extendForeignObjectAsync(instanceId, instanceObject);
-      this.log.info("Gotify token is now stored encrypted");
+    if (!instanceObject?.native) {
+      return;
     }
+    const isPlain = (value) => typeof value === "string" && value.length > 0 && !value.startsWith("$/aes");
+    let changed = false;
+    if (isPlain(instanceObject.native.token)) {
+      this.config.token = instanceObject.native.token;
+      instanceObject.native.token = this.encrypt(instanceObject.native.token);
+      changed = true;
+    }
+    const storedTokens = instanceObject.native.tokens;
+    if (Array.isArray(storedTokens)) {
+      storedTokens.forEach((entry, i) => {
+        if (entry && isPlain(entry.token)) {
+          const runtimeEntry = this.config.tokens?.[i];
+          if (runtimeEntry) {
+            runtimeEntry.token = entry.token;
+          }
+          entry.token = this.encrypt(entry.token);
+          changed = true;
+        }
+      });
+    }
+    if (changed) {
+      await this.extendForeignObjectAsync(instanceId, instanceObject);
+      this.log.info("Gotify tokens are now stored encrypted");
+    }
+  }
+  /** The configured tokens that have a value */
+  getTokens() {
+    if (!Array.isArray(this.config.tokens)) {
+      return [];
+    }
+    return this.config.tokens.filter((entry) => entry && typeof entry.token === "string" && entry.token);
+  }
+  /** The token marked as default, else the first one, else the single token of older versions */
+  getDefaultToken() {
+    const tokens = this.getTokens();
+    return (tokens.find((entry) => entry.isDefault) ?? tokens[0])?.token || this.config.token || void 0;
+  }
+  /**
+   * The token a message is sent with: its own token, else the one of its alias, else the default token
+   *
+   * @param message the message to send
+   */
+  resolveToken(message) {
+    if (message.token) {
+      return { token: message.token };
+    }
+    if (message.alias) {
+      const alias = String(message.alias).trim().toLowerCase();
+      const entry = this.getTokens().find((t) => (t.alias || "").trim().toLowerCase() === alias);
+      if (!entry) {
+        return { error: `Unknown token alias "${message.alias}"` };
+      }
+      return { token: entry.token };
+    }
+    const token = this.getDefaultToken();
+    return token ? { token } : { error: "Gotify is not configured" };
   }
   /**
    * Is called when adapter shuts down - callback has to be called under any circumstances!
@@ -136,42 +211,46 @@ class Gotify extends utils.Adapter {
     }
   }
   async sendMessage(message) {
-    const token = message.token || this.config.token;
-    if (this.config.url && token) {
-      try {
-        await import_axios.default.post(
-          `${this.config.url.replace(/\/+$/, "")}/message`,
-          {
-            title: message.title,
-            message: message.message,
-            priority: message.priority,
-            extras: {
-              "client::display": {
-                contentType: message.contentType
-              }
-            }
-          },
-          {
-            timeout: 1e3,
-            headers: { "X-Gotify-Key": token }
-          }
-        );
-        await this.setState("info.connection", true, true);
-        await this.setState("info.lastSuccess", Date.now(), true);
-        await this.setState("info.lastError", "", true);
-        this.log.debug("Successfully sent message to gotify");
-        return true;
-      } catch (error) {
-        const errorMessage = this.getSafeErrorMessage(error);
+    const { token, error } = this.resolveToken(message);
+    if (!this.config.url || !token) {
+      const reason = this.config.url && error || "Gotify is not configured";
+      await this.setState("info.lastError", reason, true);
+      if (reason === "Gotify is not configured") {
         await this.setState("info.connection", false, true);
-        await this.setState("info.lastError", errorMessage, true);
-        this.log.error(`Error while sending message to gotify: ${errorMessage}`);
-        return false;
+        this.log.error("Cannot send notification while Gotify is not configured");
+      } else {
+        this.log.error(`Cannot send notification: ${reason}`);
       }
-    } else {
+      return false;
+    }
+    try {
+      await import_axios.default.post(
+        `${this.config.url.replace(/\/+$/, "")}/message`,
+        {
+          title: message.title,
+          message: message.message,
+          priority: message.priority,
+          extras: {
+            "client::display": {
+              contentType: message.contentType
+            }
+          }
+        },
+        {
+          timeout: 1e3,
+          headers: { "X-Gotify-Key": token }
+        }
+      );
+      await this.setState("info.connection", true, true);
+      await this.setState("info.lastSuccess", Date.now(), true);
+      await this.setState("info.lastError", "", true);
+      this.log.debug("Successfully sent message to gotify");
+      return true;
+    } catch (error2) {
+      const errorMessage = this.getSafeErrorMessage(error2);
       await this.setState("info.connection", false, true);
-      await this.setState("info.lastError", "Gotify is not configured", true);
-      this.log.error("Cannot send notification while Gotify is not configured");
+      await this.setState("info.lastError", errorMessage, true);
+      this.log.error(`Error while sending message to gotify: ${errorMessage}`);
       return false;
     }
   }
