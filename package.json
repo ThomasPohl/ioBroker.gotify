@@ -27,7 +27,7 @@
     "url": "https://github.com/ThomasPohl/ioBroker.gotify"
   },
   "dependencies": {
-    "@iobroker/adapter-core": "^3.4.3",
+    "@iobroker/adapter-core": "^3.5.0",
     "axios": "^1.22.0"
   },
   "devDependencies": {
