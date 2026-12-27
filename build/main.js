@@ -24,6 +24,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var utils = __toESM(require("@iobroker/adapter-core"));
 var import_axios = __toESM(require("axios"));
 var import_help = require("./lib/help");
+const NOT_GOTIFY = "Unexpected response, the URL does not seem to belong to a Gotify server";
+class GotifyError extends Error {
+}
 class Gotify extends utils.Adapter {
   constructor(options = {}) {
     super({
@@ -45,7 +48,13 @@ class Gotify extends utils.Adapter {
     await this.encryptPrivateKeyIfNeeded();
     if (this.config.url && this.config.token) {
       try {
-        await import_axios.default.get(`${this.config.url.replace(/\/+$/, "")}/health`, { timeout: 1e3 });
+        const response = await import_axios.default.get(
+          `${this.config.url.replace(/\/+$/, "")}/health`,
+          this.getRequestOptions("GET")
+        );
+        if (typeof response.data?.health !== "string") {
+          throw new GotifyError(NOT_GOTIFY);
+        }
         await this.setState("info.connection", true, true);
         this.log.info("Gotify adapter configured");
       } catch (error) {
@@ -61,7 +70,9 @@ class Gotify extends utils.Adapter {
     const instanceId = `system.adapter.${this.name}.${this.instance}`;
     const instanceObject = await this.getForeignObjectAsync(instanceId);
     const storedToken = instanceObject?.native?.token;
-    if (instanceObject && typeof storedToken === "string" && storedToken.length > 0 && !storedToken.startsWith("$/aes")) {
+    if (instanceObject && typeof storedToken === "string" && storedToken.length > 0 && !storedToken.startsWith("$/aes") && // With an old system secret js-controller encrypts without the prefix. Then an encrypted token cannot be
+    // told from plain text, and encrypting it again would destroy it.
+    this.encrypt(storedToken).startsWith("$/aes")) {
       instanceObject.native.token = this.encrypt(storedToken);
       await this.extendForeignObjectAsync(instanceId, instanceObject);
       this.log.info("Gotify token is now stored encrypted");
@@ -119,7 +130,7 @@ class Gotify extends utils.Adapter {
     return {
       message: text,
       title: notification.category.name,
-      priority: this.getPriority(notification.severity),
+      priority: this.getPriority(notification.category.severity),
       contentType: "text/plain"
     };
   }
@@ -138,13 +149,19 @@ class Gotify extends utils.Adapter {
   async sendMessage(message) {
     const token = message.token || this.config.token;
     if (this.config.url && token) {
+      const text = this.toText(message.message);
+      if (!text) {
+        await this.setState("info.lastError", "Message is empty", true);
+        this.log.error("Cannot send notification: the message is empty");
+        return false;
+      }
       try {
-        await import_axios.default.post(
+        const response = await import_axios.default.post(
           `${this.config.url.replace(/\/+$/, "")}/message`,
           {
-            title: message.title,
-            message: message.message,
-            priority: message.priority,
+            title: this.toText(message.title),
+            message: text,
+            priority: this.toPriority(message.priority),
             extras: {
               "client::display": {
                 contentType: message.contentType
@@ -152,10 +169,13 @@ class Gotify extends utils.Adapter {
             }
           },
           {
-            timeout: 1e3,
+            ...this.getRequestOptions("POST"),
             headers: { "X-Gotify-Key": token }
           }
         );
+        if (typeof response.data?.id !== "number") {
+          throw new GotifyError(NOT_GOTIFY);
+        }
         await this.setState("info.connection", true, true);
         await this.setState("info.lastSuccess", Date.now(), true);
         await this.setState("info.lastError", "", true);
@@ -163,7 +183,7 @@ class Gotify extends utils.Adapter {
         return true;
       } catch (error) {
         const errorMessage = this.getSafeErrorMessage(error);
-        await this.setState("info.connection", false, true);
+        await this.setState("info.connection", this.isRejectedMessage(error), true);
         await this.setState("info.lastError", errorMessage, true);
         this.log.error(`Error while sending message to gotify: ${errorMessage}`);
         return false;
@@ -175,10 +195,49 @@ class Gotify extends utils.Adapter {
       return false;
     }
   }
+  /**
+   * Follows redirects only if the request still reaches the configured host with the same method. Otherwise the
+   * token would be sent to another server, or a POST would silently become a GET (HTTP 301 and 302).
+   *
+   * @param method HTTP method of the request
+   */
+  getRequestOptions(method) {
+    const { hostname } = new URL(this.config.url);
+    return {
+      timeout: 1e3,
+      beforeRedirect: (options) => {
+        if (new URL(options.href).hostname !== hostname || options.method !== method) {
+          throw new Error("Redirect refused");
+        }
+      }
+    };
+  }
+  toText(value) {
+    if (value === void 0 || value === null) {
+      return void 0;
+    }
+    return typeof value === "string" ? value : JSON.stringify(value);
+  }
+  toPriority(value) {
+    if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) {
+      return void 0;
+    }
+    const priority = Math.round(Number(value));
+    return Number.isFinite(priority) ? priority : void 0;
+  }
+  isRejectedMessage(error) {
+    return import_axios.default.isAxiosError(error) && error.response?.status === 400;
+  }
   getSafeErrorMessage(error) {
+    if (error instanceof GotifyError) {
+      return error.message;
+    }
     if (import_axios.default.isAxiosError(error)) {
       if (error.response) {
         return `HTTP ${error.response.status}`;
+      }
+      if (error.code === "ERR_FR_REDIRECTION_FAILURE") {
+        return "The server redirects the request, please correct the URL in the settings";
       }
       return error.code || "Network error";
     }

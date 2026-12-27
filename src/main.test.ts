@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { expect } from 'chai';
 import * as fs from 'node:fs';
+import * as http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
 import proxyquire from 'proxyquire';
 import * as sinon from 'sinon';
@@ -43,7 +45,7 @@ describe('Gotify adapter', () => {
 
     beforeEach(() => {
         axiosPostStub = sinon.stub(axios, 'post').resolves({ data: { id: 1 } });
-        axiosGetStub = sinon.stub(axios, 'get').resolves({ data: { health: 'OK' } });
+        axiosGetStub = sinon.stub(axios, 'get').resolves({ data: { health: 'green', database: 'green' } });
     });
 
     afterEach(() => {
@@ -89,6 +91,106 @@ describe('Gotify adapter', () => {
         expect(adapter.config.token).to.equal('plain-token');
         expect(instanceObject.native.token).to.equal('$/aes-plain-token');
         expect(adapter.extendForeignObjectAsync.calledOnce).to.equal(true);
+    });
+
+    it('does not encrypt the token again with an old system secret', async () => {
+        const adapter = createAdapter();
+        adapter.encrypt.callsFake((value: string) => `xor-${value}`);
+        adapter.getForeignObjectAsync.resolves({ native: { token: 'xor-encrypted-token' } });
+
+        await adapter.encryptPrivateKeyIfNeeded();
+
+        expect(adapter.extendForeignObjectAsync.called).to.equal(false);
+    });
+
+    it('converts numbers and booleans to the types Gotify expects', async () => {
+        const adapter = createAdapter();
+
+        await adapter.sendMessage({ message: 21.5, title: 5, priority: '8' });
+        await adapter.sendMessage({ message: false, priority: '' });
+        await adapter.sendMessage({ message: 0, priority: 0 });
+
+        expect(axiosPostStub.args.map(args => args[1].message)).to.deep.equal(['21.5', 'false', '0']);
+        expect(axiosPostStub.args.map(args => args[1].priority)).to.deep.equal([8, undefined, 0]);
+        expect(axiosPostStub.firstCall.args[1].title).to.equal('5');
+    });
+
+    it('does not send an empty message', async () => {
+        const adapter = createAdapter();
+
+        expect(await adapter.sendMessage({ title: 'Test' })).to.equal(false);
+        expect(axiosPostStub.called).to.equal(false);
+        expect(adapter.setState.calledWith('info.lastError', 'Message is empty', true)).to.equal(true);
+    });
+
+    it('keeps the connection when the server rejects a message', async () => {
+        const adapter = createAdapter();
+        axiosPostStub.rejects({ isAxiosError: true, response: { status: 400 } });
+
+        expect(await adapter.sendMessage({ message: 'Hello' })).to.equal(false);
+        expect(adapter.setState.calledWith('info.connection', true, true)).to.equal(true);
+        expect(adapter.setState.calledWith('info.lastError', 'HTTP 400', true)).to.equal(true);
+    });
+
+    it('does not report success when the server is not Gotify', async () => {
+        const adapter = createAdapter();
+        axiosPostStub.resolves({ data: '<html></html>' });
+        axiosGetStub.resolves({ data: '<html></html>' });
+
+        expect(await adapter.sendMessage({ message: 'Hello' })).to.equal(false);
+        await adapter.onReady();
+
+        expect(adapter.setState.calledWith('info.connection', true, true)).to.equal(false);
+        expect(adapter.setState.calledWith('info.lastError', sinon.match('Unexpected response'), true)).to.equal(true);
+    });
+
+    describe('redirects', () => {
+        const servers: http.Server[] = [];
+        const listen = async (handler: http.RequestListener): Promise<number> => {
+            const server = http.createServer(handler);
+            servers.push(server);
+            await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+            return (server.address() as AddressInfo).port;
+        };
+
+        beforeEach(() => axiosPostStub.restore());
+        afterEach(() => servers.splice(0).forEach(server => server.close()));
+
+        const sendVia = async (
+            status: number,
+            host: string,
+        ): Promise<{ sent: boolean; adapter: any; hits: number }> => {
+            let hits = 0;
+            const target = await listen((_req, res) => {
+                hits++;
+                res.setHeader('Content-Type', 'application/json');
+                res.end('{"id":1}');
+            });
+            const source = await listen((req, res) => {
+                res.writeHead(status, { Location: `http://${host}:${target}${req.url}` });
+                res.end();
+            });
+            const adapter = createAdapter({ config: { url: `http://127.0.0.1:${source}`, token: 'secret' } });
+            const sent = await adapter.sendMessage({ message: 'Hello' });
+            return { sent, adapter, hits };
+        };
+
+        it('follows a redirect that keeps host and method', async () => {
+            expect(await sendVia(308, '127.0.0.1')).to.include({ sent: true, hits: 1 });
+        });
+
+        for (const [name, status, host] of [
+            ['to another host', 308, 'localhost'],
+            ['that turns the POST into a GET', 301, '127.0.0.1'],
+        ] as const) {
+            it(`does not follow a redirect ${name}`, async () => {
+                const { sent, adapter, hits } = await sendVia(status, host);
+
+                expect(sent).to.equal(false);
+                expect(hits).to.equal(0);
+                expect(adapter.setState.calledWith('info.lastError', sinon.match('redirects'), true)).to.equal(true);
+            });
+        }
     });
 
     it('reports send completion in the message callback', async () => {
@@ -143,8 +245,8 @@ describe('Gotify adapter', () => {
             command: 'sendNotification',
             message: {
                 host: 'system.host.iobroker',
-                severity: 'alert',
                 category: {
+                    severity: 'alert',
                     name: 'Disk space',
                     description: 'Low disk space',
                     instances: {
