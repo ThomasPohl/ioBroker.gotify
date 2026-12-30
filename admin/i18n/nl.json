@@ -2,6 +2,8 @@
     "Main settings": "Adapterinstellingen voor gotify",
     "Url": "Url",
     "gotify adapter settings": "Adapterinstellingen voor gotify",
+    "timeout": "Time-out van aanvraag (ms)",
+    "timeoutHelp": "Time-out in milliseconden voor verzoeken aan de Gotify-server (standaard: 5000)",
     "token": "Token van toepassing",
     "tokenHelp": "Token van de applicatie gemaakt in Gotify. U kunt een nieuwe applicatie maken in de Gotify-webinterface.",
     "url": "URL",

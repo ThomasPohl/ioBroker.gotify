@@ -32,6 +32,20 @@
                     "xl": 8,
                     "label": "token",
                     "help": "tokenHelp"
+                },
+                "timeout": {
+                    "newLine": true,
+                    "type": "number",
+                    "min": 100,
+                    "max": 60000,
+                    "default": 5000,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4,
+                    "label": "timeout",
+                    "help": "timeoutHelp"
                 }
             }
         }

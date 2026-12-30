@@ -4,6 +4,7 @@ declare global {
         interface AdapterConfig {
             url: string;
             token: string;
+            timeout?: number;
         }
     }
 }

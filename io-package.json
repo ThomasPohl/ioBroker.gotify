@@ -168,7 +168,8 @@
   },
   "native": {
     "url": "",
-    "token": ""
+    "token": "",
+    "timeout": 5000
   },
   "protectedNative": [
     "token"

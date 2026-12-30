@@ -2,6 +2,8 @@
     "Main settings": "Configurações do adaptador para gotify",
     "Url": "url",
     "gotify adapter settings": "Configurações do adaptador para gotify",
+    "timeout": "Tempo limite da solicitação (ms)",
+    "timeoutHelp": "Tempo limite em milissegundos para solicitações ao servidor Gotify (padrão: 5000)",
     "token": "Token de aplicação",
     "tokenHelp": "Token da aplicação criada no Gotify. Você pode criar um novo aplicativo na interface web do Gotify.",
     "url": "URL",
