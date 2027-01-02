@@ -7,6 +7,8 @@
     "isDefaultHelp": "Token used when a message names no alias. Without a mark the first row is used.",
     "Main settings": "Adapter settings for gotify",
     "onlyOneDefault": "Only one token can be the default",
+    "timeout": "Request timeout (ms)",
+    "timeoutHelp": "Timeout in milliseconds for requests to the Gotify server (default: 5000)",
     "token": "Token of application",
     "tokenHelp": "Token of the application created in Gotify. You can create a new application in the Gotify web interface.",
     "tokens": "Gotify applications",

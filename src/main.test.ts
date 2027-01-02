@@ -12,6 +12,7 @@ type TestConfig = {
     url: string;
     token?: string;
     tokens?: { alias: string; token: string; isDefault?: boolean }[];
+    timeout?: number;
 };
 
 class MockAdapter {
@@ -68,7 +69,7 @@ describe('Gotify adapter', () => {
         expect(axiosPostStub.firstCall.args[0]).to.equal('https://gotify.example.com/message');
         expect(axiosPostStub.firstCall.args[1]).not.to.have.property('token');
         expect(axiosPostStub.firstCall.args[2]).to.deep.include({
-            timeout: 1000,
+            timeout: 5000,
             headers: { 'X-Gotify-Key': 'test-token-123' },
         });
         expect(adapter.setState.calledWith('info.lastSuccess', sinon.match.number, true)).to.equal(true);
@@ -447,5 +448,171 @@ describe('Gotify adapter', () => {
         expect(adapter.setState.calledWith('info.connection', false, true)).to.equal(true);
         expect(adapter.setState.calledWith('info.connection', true, true)).to.equal(false);
         expect(adapter.setState.calledWith('info.lastError', 'HTTP 503', true)).to.equal(true);
+    });
+
+    describe('timeout and retries', () => {
+        let clock: sinon.SinonFakeTimers | undefined;
+
+        afterEach(() => {
+            clock?.restore();
+            clock = undefined;
+        });
+
+        it('uses the configured timeout for health checks and messages', async () => {
+            const adapter = createAdapter({
+                config: { url: 'https://gotify.example.com', token: 'test-token-123', timeout: 2500 },
+            });
+
+            await adapter.onReady();
+            await adapter.sendMessage({ message: 'Hello' });
+
+            expect(axiosGetStub.firstCall.args[1]).to.include({ timeout: 2500 });
+            expect(axiosPostStub.firstCall.args[2]).to.include({ timeout: 2500 });
+        });
+
+        for (const invalidTimeout of [0, -500, Number.NaN, 2_147_483_648]) {
+            it(`falls back to the default 5000 ms timeout for invalid value ${invalidTimeout}`, async () => {
+                const adapter = createAdapter({
+                    config: { url: 'https://gotify.example.com', token: 'test-token-123', timeout: invalidTimeout },
+                });
+
+                await adapter.sendMessage({ message: 'Hello' });
+
+                expect(axiosPostStub.firstCall.args[2]).to.include({ timeout: 5000 });
+            });
+        }
+
+        it('retries on 5xx responses with exponential backoff and succeeds', async () => {
+            clock = sinon.useFakeTimers();
+            const adapter = createAdapter();
+            axiosPostStub
+                .onFirstCall()
+                .rejects({ isAxiosError: true, response: { status: 503 } })
+                .onSecondCall()
+                .rejects({ isAxiosError: true, response: { status: 502 } })
+                .onThirdCall()
+                .resolves({ data: { id: 7 } });
+
+            const sendPromise = adapter.sendMessage({ message: 'Alarm' });
+            await clock.tickAsync(499);
+            expect(axiosPostStub.callCount).to.equal(1);
+            await clock.tickAsync(1);
+            expect(axiosPostStub.callCount).to.equal(2);
+            await clock.tickAsync(999);
+            expect(axiosPostStub.callCount).to.equal(2);
+            await clock.tickAsync(1);
+            expect(axiosPostStub.callCount).to.equal(3);
+
+            expect(await sendPromise).to.equal(true);
+            expect(adapter.setState.calledWith('info.connection', true, true)).to.equal(true);
+            expect(adapter.setState.calledWith('info.lastError', '', true)).to.equal(true);
+            expect(adapter.log.error.called).to.equal(false);
+        });
+
+        it('keeps the token of the alias on a retry', async () => {
+            clock = sinon.useFakeTimers();
+            const tokens = [
+                { alias: 'main', token: 'main-token', isDefault: true },
+                { alias: 'alarm', token: 'alarm-token' },
+            ];
+            const adapter = createAdapter({ config: { url: 'https://gotify.example.com', tokens } });
+            axiosPostStub.onFirstCall().rejects({ isAxiosError: true, response: { status: 503 } });
+            axiosPostStub.onSecondCall().resolves({ data: { id: 7 } });
+
+            const sendPromise = adapter.sendMessage({ message: 'Alarm', alias: 'alarm' });
+            await clock.tickAsync(500);
+
+            expect(await sendPromise).to.equal(true);
+            expect(axiosPostStub.callCount).to.equal(2);
+            for (const call of axiosPostStub.getCalls()) {
+                expect(call.args[2].headers).to.deep.equal({ 'X-Gotify-Key': 'alarm-token' });
+            }
+        });
+
+        it('fails after exhausting retries on persistent network errors', async () => {
+            clock = sinon.useFakeTimers();
+            const adapter = createAdapter();
+            axiosPostStub.rejects({ isAxiosError: true, code: 'ECONNREFUSED' });
+
+            const sendPromise = adapter.sendMessage({ message: 'Alarm' });
+            await clock.tickAsync(500);
+            await clock.tickAsync(1000);
+
+            expect(await sendPromise).to.equal(false);
+            expect(axiosPostStub.callCount).to.equal(3);
+            expect(adapter.setState.calledWith('info.connection', false, true)).to.equal(true);
+            expect(adapter.setState.calledWith('info.lastError', 'ECONNREFUSED', true)).to.equal(true);
+            expect(adapter.log.error.calledOnce).to.equal(true);
+        });
+
+        it('does not retry on 4xx client errors or non-Gotify responses', async () => {
+            const adapter = createAdapter();
+            axiosPostStub.rejects({ isAxiosError: true, response: { status: 401 } });
+            expect(await adapter.sendMessage({ message: 'Hello' })).to.equal(false);
+            expect(axiosPostStub.callCount).to.equal(1);
+
+            axiosPostStub.resetHistory();
+            axiosPostStub.resolves({ data: 'not-gotify' });
+            expect(await adapter.sendMessage({ message: 'Hello' })).to.equal(false);
+            expect(axiosPostStub.callCount).to.equal(1);
+        });
+
+        it('cancels pending retries when the adapter unloads', async () => {
+            clock = sinon.useFakeTimers();
+            const adapter = createAdapter();
+            axiosPostStub.rejects({ isAxiosError: true, code: 'ETIMEDOUT' });
+
+            const sendPromise = adapter.sendMessage({ message: 'Alarm' });
+            await clock.tickAsync(100);
+            expect(axiosPostStub.callCount).to.equal(1);
+
+            const unloadCallback = sinon.stub();
+            adapter.onUnload(unloadCallback);
+
+            expect(await sendPromise).to.equal(false);
+            expect(unloadCallback.calledOnce).to.equal(true);
+            await clock.tickAsync(2000);
+            expect(axiosPostStub.callCount).to.equal(1);
+        });
+
+        describe('live HTTP timeout and retry', () => {
+            const servers: http.Server[] = [];
+            const listen = async (handler: http.RequestListener): Promise<number> => {
+                const server = http.createServer(handler);
+                servers.push(server);
+                await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+                return (server.address() as AddressInfo).port;
+            };
+
+            beforeEach(() => axiosPostStub.restore());
+            afterEach(() => servers.splice(0).forEach(server => server.close()));
+
+            it('retries after a request timeout and succeeds on the next attempt', async () => {
+                let attempts = 0;
+                const port = await listen((_req, res) => {
+                    attempts++;
+                    if (attempts === 1) {
+                        // hold open longer than the configured 50 ms timeout
+                        setTimeout(() => {
+                            if (!res.writableEnded) {
+                                res.statusCode = 200;
+                                res.end('{"id":1}');
+                            }
+                        }, 200);
+                        return;
+                    }
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end('{"id":42}');
+                });
+
+                const adapter = createAdapter({
+                    config: { url: `http://127.0.0.1:${port}`, token: 'secret', timeout: 50 },
+                });
+
+                const sent = await adapter.sendMessage({ message: 'Delayed recovery' });
+                expect(sent).to.equal(true);
+                expect(attempts).to.equal(2);
+            });
+        });
     });
 });

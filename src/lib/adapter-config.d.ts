@@ -12,6 +12,7 @@ declare global {
             /** Token of the single application of older versions; moved into `tokens` on the first start */
             token?: string;
             tokens?: GotifyToken[];
+            timeout?: number;
         }
     }
 }

@@ -26,6 +26,7 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 - (Thomas Pohl) Several Gotify applications per instance: the settings hold a table of tokens with an alias and a default token; scripts and Blockly select a token by its alias (#309)
 - (Thomas Pohl) The single token of older versions is moved into the token table on the first start
 - (Thomas Pohl) Requires js-controller >= 7.2.4 and admin >= 8.1.0, which encrypt the tokens of the table
+- (CCMKCCMK) The request timeout is configurable (default 5 s), and sending is retried up to 2 times on network errors and HTTP 5xx
 - (Thomas Pohl) The token is no longer encrypted again on every start on systems with an old system secret
 - (Thomas Pohl) Notification-manager messages use the priority of their severity instead of always 4
 - (Thomas Pohl) A message only counts as sent if Gotify confirms it, and the token is not sent to other hosts by redirects
@@ -86,9 +87,12 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 - Enter the URL of your Gotify server, e.g. `http://gotify.example.com:8080`
 - Add one row per Gotify application to the token table: an alias (e.g. `alarm`) and the token
 - Mark one row as **Default**. Messages without an alias use this token; without a mark the first row is used
+- Optionally adjust **Request timeout (ms)** (default: `5000` ms)
 
 The tokens are stored encrypted. When you update from a version with a single token, the token of the settings is moved
 into the table on the first start, with the alias `default`.
+
+If sending a message fails due to a network error or an HTTP `5xx` response, the adapter retries up to 2 times with exponential backoff. Note that a message can arrive more than once if the Gotify server accepts the request but responds only after the timeout expires; this trade-off is intentional because a duplicate notification is preferable to a lost alarm.
 
 ## Usage
 

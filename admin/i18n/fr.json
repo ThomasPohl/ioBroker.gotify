@@ -7,6 +7,8 @@
     "isDefaultHelp": "Jeton utilisé lorsqu'un message n'indique pas d'alias. Sans marque, la première ligne est utilisée.",
     "Main settings": "Paramètres de l'adaptateur pour gotify",
     "onlyOneDefault": "Un seul jeton peut être celui par défaut",
+    "timeout": "Délai d'attente des requêtes (ms)",
+    "timeoutHelp": "Délai d'attente en millisecondes pour les requêtes vers le serveur Gotify (par défaut : 5000)",
     "token": "Jeton d'application",
     "tokenHelp": "Jeton de l'application créée dans Gotify. Vous pouvez créer une nouvelle application dans l'interface Web Gotify.",
     "tokens": "Applications Gotify",

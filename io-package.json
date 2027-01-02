@@ -169,7 +169,8 @@
   "native": {
     "url": "",
     "token": "",
-    "tokens": []
+    "tokens": [],
+    "timeout": 5000
   },
   "protectedNative": [
     "token",

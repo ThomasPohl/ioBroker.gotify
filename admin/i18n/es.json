@@ -7,6 +7,8 @@
     "isDefaultHelp": "Token usado cuando un mensaje no indica alias. Sin marca se usa la primera fila.",
     "Main settings": "Configuración del adaptador para gotify",
     "onlyOneDefault": "Solo un token puede ser el predeterminado",
+    "timeout": "Tiempo de espera de solicitud (ms)",
+    "timeoutHelp": "Tiempo de espera en milisegundos para las solicitudes al servidor Gotify (predeterminado: 5000)",
     "token": "Token de aplicación",
     "tokenHelp": "Token de la aplicación creada en Gotify. Puede crear una nueva aplicación en la interfaz web de Gotify.",
     "tokens": "Aplicaciones de Gotify",

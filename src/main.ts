@@ -17,11 +17,18 @@ interface GotifyMessage {
 }
 
 const NOT_GOTIFY = 'Unexpected response, the URL does not seem to belong to a Gotify server';
+const DEFAULT_TIMEOUT_MS = 5000;
+const MAX_TIMEOUT_MS = 2_147_483_647;
+const MAX_SEND_RETRIES = 2;
+const INITIAL_RETRY_DELAY_MS = 500;
 
 /** An error whose message is safe to show, it never contains tokens */
 class GotifyError extends Error {}
 
 class Gotify extends utils.Adapter {
+    private unloaded = false;
+    private readonly pendingRetryWaits = new Map<NodeJS.Timeout, () => void>();
+
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({
             ...options,
@@ -170,6 +177,12 @@ class Gotify extends utils.Adapter {
      */
     private onUnload(callback: () => void): void {
         try {
+            this.unloaded = true;
+            for (const [timer, cancel] of [...this.pendingRetryWaits]) {
+                clearTimeout(timer);
+                cancel();
+            }
+            this.pendingRetryWaits.clear();
             callback();
         } catch (e) {
             this.log.error(`Error during unload: ${JSON.stringify(e)}`);
@@ -253,46 +266,63 @@ class Gotify extends utils.Adapter {
             }
             return false;
         }
+
         const text = this.toText(message.message);
         if (!text) {
             await this.setState('info.lastError', 'Message is empty', true);
             this.log.error('Cannot send notification: the message is empty');
             return false;
         }
-        try {
-            const response = await axios.post(
-                `${this.config.url.replace(/\/+$/, '')}/message`,
-                {
-                    title: this.toText(message.title),
-                    message: text,
-                    priority: this.toPriority(message.priority),
-                    extras: {
-                        'client::display': {
-                            contentType: message.contentType,
-                        },
-                    },
+
+        const url = `${this.config.url.replace(/\/+$/, '')}/message`;
+        const payload = {
+            title: this.toText(message.title),
+            message: text,
+            priority: this.toPriority(message.priority),
+            extras: {
+                'client::display': {
+                    contentType: message.contentType,
                 },
-                {
+            },
+        };
+
+        let lastError: unknown;
+        for (let attempt = 0; attempt <= MAX_SEND_RETRIES; attempt++) {
+            try {
+                const response = await axios.post(url, payload, {
                     ...this.getRequestOptions('POST'),
                     headers: { 'X-Gotify-Key': token },
-                },
-            );
-            if (typeof response.data?.id !== 'number') {
-                throw new GotifyError(NOT_GOTIFY);
+                });
+                if (typeof response.data?.id !== 'number') {
+                    throw new GotifyError(NOT_GOTIFY);
+                }
+                await this.setState('info.connection', true, true);
+                await this.setState('info.lastSuccess', Date.now(), true);
+                await this.setState('info.lastError', '', true);
+                this.log.debug('Successfully sent message to gotify');
+                return true;
+            } catch (error) {
+                lastError = error;
+                if (attempt < MAX_SEND_RETRIES && this.isRetryableError(error)) {
+                    const delayMs = INITIAL_RETRY_DELAY_MS * 2 ** attempt;
+                    this.log.debug(
+                        `Sending message to gotify failed (${this.getSafeErrorMessage(error)}), retrying in ${delayMs} ms`,
+                    );
+                    if (await this.waitForRetry(delayMs)) {
+                        continue;
+                    }
+                    return false;
+                }
+                break;
             }
-            await this.setState('info.connection', true, true);
-            await this.setState('info.lastSuccess', Date.now(), true);
-            await this.setState('info.lastError', '', true);
-            this.log.debug('Successfully sent message to gotify');
-            return true;
-        } catch (error) {
-            const errorMessage = this.getSafeErrorMessage(error);
-            // a rejected message (HTTP 400) shows that the server is reachable
-            await this.setState('info.connection', this.isRejectedMessage(error), true);
-            await this.setState('info.lastError', errorMessage, true);
-            this.log.error(`Error while sending message to gotify: ${errorMessage}`);
-            return false;
         }
+
+        const errorMessage = this.getSafeErrorMessage(lastError);
+        // a rejected message (HTTP 400) shows that the server is reachable
+        await this.setState('info.connection', this.isRejectedMessage(lastError), true);
+        await this.setState('info.lastError', errorMessage, true);
+        this.log.error(`Error while sending message to gotify: ${errorMessage}`);
+        return false;
     }
 
     /**
@@ -304,13 +334,44 @@ class Gotify extends utils.Adapter {
     private getRequestOptions(method: 'GET' | 'POST'): AxiosRequestConfig {
         const { hostname } = new URL(this.config.url);
         return {
-            timeout: 1000,
+            timeout: this.getRequestTimeout(),
             beforeRedirect: (options: Record<string, any>) => {
                 if (new URL(options.href).hostname !== hostname || options.method !== method) {
                     throw new Error('Redirect refused');
                 }
             },
         };
+    }
+
+    private getRequestTimeout(): number {
+        const timeout = Math.round(Number(this.config.timeout));
+        if (Number.isFinite(timeout) && timeout > 0 && timeout <= MAX_TIMEOUT_MS) {
+            return timeout;
+        }
+        return DEFAULT_TIMEOUT_MS;
+    }
+
+    private isRetryableError(error: unknown): boolean {
+        if (!axios.isAxiosError(error) || error.code === 'ERR_FR_REDIRECTION_FAILURE' || axios.isCancel(error)) {
+            return false;
+        }
+        if (error.response) {
+            return error.response.status >= 500 && error.response.status < 600;
+        }
+        return true;
+    }
+
+    private waitForRetry(delayMs: number): Promise<boolean> {
+        if (this.unloaded) {
+            return Promise.resolve(false);
+        }
+        return new Promise(resolve => {
+            const timer = setTimeout(() => {
+                this.pendingRetryWaits.delete(timer);
+                resolve(!this.unloaded);
+            }, delayMs);
+            this.pendingRetryWaits.set(timer, () => resolve(false));
+        });
     }
 
     private toText(value: unknown): string | undefined {

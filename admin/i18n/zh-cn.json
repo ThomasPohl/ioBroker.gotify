@@ -7,6 +7,8 @@
     "isDefaultHelp": "消息未指定别名时使用的令牌。未标记时使用第一行。",
     "Main settings": "Gotify 的适配器设置",
     "onlyOneDefault": "只能有一个默认令牌",
+    "timeout": "请求超时时间（毫秒）",
+    "timeoutHelp": "向 Gotify 服务器发送请求的超时时间（毫秒，默认：5000）",
     "token": "应用令牌",
     "tokenHelp": "在 Gotify 中创建的应用程序的令牌。您可以在 Gotify Web 界面中创建新应用程序。",
     "tokens": "Gotify 应用程序",
