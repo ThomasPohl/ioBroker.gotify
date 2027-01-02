@@ -152,12 +152,12 @@
     },
     "dependencies": [
       {
-        "js-controller": ">=6.0.11"
+        "js-controller": ">=7.2.4"
       }
     ],
     "globalDependencies": [
       {
-        "admin": ">=7.6.20"
+        "admin": ">=8.1.0"
       }
     ],
     "supportedMessages": {
@@ -169,13 +169,16 @@
   "native": {
     "url": "",
     "token": "",
+    "tokens": [],
     "timeout": 5000
   },
   "protectedNative": [
-    "token"
+    "token",
+    "tokens.token"
   ],
   "encryptedNative": [
-    "token"
+    "token",
+    "tokens.token"
   ],
   "objects": [],
   "instanceObjects": [

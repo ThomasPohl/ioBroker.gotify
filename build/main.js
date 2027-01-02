@@ -48,11 +48,9 @@ class Gotify extends utils.Adapter {
    */
   async onReady() {
     await this.setState("info.connection", false, true);
-    if (this.config.token && (!this.supportsFeature || !this.supportsFeature("ADAPTER_AUTO_DECRYPT_NATIVE"))) {
-      this.config.token = this.decrypt(this.config.token);
-    }
-    await this.encryptPrivateKeyIfNeeded();
-    if (this.config.url && this.config.token) {
+    await this.encryptStoredTokensIfNeeded();
+    await this.migrateLegacyToken();
+    if (this.config.url && this.getDefaultToken()) {
       try {
         const response = await import_axios.default.get(
           `${this.config.url.replace(/\/+$/, "")}/health`,
@@ -62,7 +60,7 @@ class Gotify extends utils.Adapter {
           throw new GotifyError(NOT_GOTIFY);
         }
         await this.setState("info.connection", true, true);
-        this.log.info("Gotify adapter configured");
+        this.log.info(`Gotify adapter configured with ${this.getTokens().length} token(s)`);
       } catch (error) {
         const errorMessage = this.getSafeErrorMessage(error);
         await this.setState("info.lastError", errorMessage, true);
@@ -72,17 +70,95 @@ class Gotify extends utils.Adapter {
       this.log.warn("Gotify adapter not configured");
     }
   }
-  async encryptPrivateKeyIfNeeded() {
+  /**
+   * Moves the single token of older versions into the token table as the default token "default".
+   * `updateConfig` stores it encrypted (encryptedNative `tokens.token`); the controller restarts the instance.
+   */
+  async migrateLegacyToken() {
+    const legacyToken = this.config.token;
+    if (!legacyToken || this.getTokens().length > 0) {
+      return;
+    }
+    const tokens = [{ alias: "default", token: legacyToken, isDefault: true }];
+    try {
+      await this.updateConfig({ tokens: tokens.map((entry) => ({ ...entry })), token: "" });
+      this.config.tokens = tokens;
+      this.config.token = "";
+      this.log.info('Moved the token of the settings into the token table with the alias "default"');
+    } catch (error) {
+      this.log.warn(`Could not move the token into the token table: ${error?.message ?? error}`);
+    }
+  }
+  /**
+   * Safety net for tokens that were stored as plain text, e.g. with `iobroker object set` of an old js-controller:
+   * the controller would decrypt the plain text on the next start and the token would be garbage.
+   * Admin stores them encrypted itself.
+   */
+  async encryptStoredTokensIfNeeded() {
     const instanceId = `system.adapter.${this.name}.${this.instance}`;
     const instanceObject = await this.getForeignObjectAsync(instanceId);
-    const storedToken = instanceObject?.native?.token;
-    if (instanceObject && typeof storedToken === "string" && storedToken.length > 0 && !storedToken.startsWith("$/aes") && // With an old system secret js-controller encrypts without the prefix. Then an encrypted token cannot be
-    // told from plain text, and encrypting it again would destroy it.
-    this.encrypt(storedToken).startsWith("$/aes")) {
-      instanceObject.native.token = this.encrypt(storedToken);
-      await this.extendForeignObjectAsync(instanceId, instanceObject);
-      this.log.info("Gotify token is now stored encrypted");
+    if (!instanceObject?.native) {
+      return;
     }
+    if (!this.encrypt("test").startsWith("$/aes")) {
+      return;
+    }
+    const isPlain = (value) => typeof value === "string" && value.length > 0 && !value.startsWith("$/aes");
+    let changed = false;
+    if (isPlain(instanceObject.native.token)) {
+      this.config.token = instanceObject.native.token;
+      instanceObject.native.token = this.encrypt(instanceObject.native.token);
+      changed = true;
+    }
+    const storedTokens = instanceObject.native.tokens;
+    if (Array.isArray(storedTokens)) {
+      storedTokens.forEach((entry, i) => {
+        if (entry && isPlain(entry.token)) {
+          const runtimeEntry = this.config.tokens?.[i];
+          if (runtimeEntry) {
+            runtimeEntry.token = entry.token;
+          }
+          entry.token = this.encrypt(entry.token);
+          changed = true;
+        }
+      });
+    }
+    if (changed) {
+      await this.extendForeignObjectAsync(instanceId, instanceObject);
+      this.log.info("Gotify tokens are now stored encrypted");
+    }
+  }
+  /** The configured tokens that have a value */
+  getTokens() {
+    if (!Array.isArray(this.config.tokens)) {
+      return [];
+    }
+    return this.config.tokens.filter((entry) => entry && typeof entry.token === "string" && entry.token);
+  }
+  /** The token marked as default, else the first one, else the single token of older versions */
+  getDefaultToken() {
+    const tokens = this.getTokens();
+    return (tokens.find((entry) => entry.isDefault) ?? tokens[0])?.token || this.config.token || void 0;
+  }
+  /**
+   * The token a message is sent with: its own token, else the one of its alias, else the default token
+   *
+   * @param message the message to send
+   */
+  resolveToken(message) {
+    if (message.token) {
+      return { token: message.token };
+    }
+    if (message.alias) {
+      const alias = String(message.alias).trim().toLowerCase();
+      const entry = this.getTokens().find((t) => (t.alias || "").trim().toLowerCase() === alias);
+      if (!entry) {
+        return { error: `Unknown token alias "${message.alias}"` };
+      }
+      return { token: entry.token };
+    }
+    const token = this.getDefaultToken();
+    return token ? { token } : { error: "Gotify is not configured" };
   }
   /**
    * Is called when adapter shuts down - callback has to be called under any circumstances!
@@ -159,11 +235,16 @@ class Gotify extends utils.Adapter {
     }
   }
   async sendMessage(message) {
-    const token = message.token || this.config.token;
+    const { token, error } = this.resolveToken(message);
     if (!this.config.url || !token) {
-      await this.setState("info.connection", false, true);
-      await this.setState("info.lastError", "Gotify is not configured", true);
-      this.log.error("Cannot send notification while Gotify is not configured");
+      const reason = this.config.url && error || "Gotify is not configured";
+      await this.setState("info.lastError", reason, true);
+      if (reason === "Gotify is not configured") {
+        await this.setState("info.connection", false, true);
+        this.log.error("Cannot send notification while Gotify is not configured");
+      } else {
+        this.log.error(`Cannot send notification: ${reason}`);
+      }
       return false;
     }
     const text = this.toText(message.message);
@@ -198,12 +279,12 @@ class Gotify extends utils.Adapter {
         await this.setState("info.lastError", "", true);
         this.log.debug("Successfully sent message to gotify");
         return true;
-      } catch (error) {
-        lastError = error;
-        if (attempt < MAX_SEND_RETRIES && this.isRetryableError(error)) {
+      } catch (error2) {
+        lastError = error2;
+        if (attempt < MAX_SEND_RETRIES && this.isRetryableError(error2)) {
           const delayMs = INITIAL_RETRY_DELAY_MS * 2 ** attempt;
           this.log.debug(
-            `Sending message to gotify failed (${this.getSafeErrorMessage(error)}), retrying in ${delayMs} ms`
+            `Sending message to gotify failed (${this.getSafeErrorMessage(error2)}), retrying in ${delayMs} ms`
           );
           if (await this.waitForRetry(delayMs)) {
             continue;

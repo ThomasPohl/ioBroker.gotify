@@ -6,6 +6,7 @@
 Blockly.Words['gotify'] = { en: 'gotify', de: 'gotify' };
 Blockly.Words['gotify_message'] = { en: 'message', de: 'Meldung' };
 Blockly.Words['gotify_title'] = { en: 'title (optional)', de: 'Betreff (optional)' };
+Blockly.Words['gotify_alias'] = { en: 'token alias (optional)', de: 'Token-Alias (optional)' };
 Blockly.Words['gotify_priority'] = { en: 'priority', de: 'Priorität' };
 Blockly.Words['gotify_prio_min'] = { en: 'minimum', de: 'Minimale Priorität' };
 Blockly.Words['gotify_prio_low'] = { en: 'low', de: 'Niedrige Priorität' };
@@ -18,8 +19,8 @@ Blockly.Words['gotify_format_markdown'] = { en: 'markdown', de: 'Markdown' };
 
 Blockly.Words['gotify_anyInstance'] = { en: 'all instances', de: 'Alle Instanzen' };
 Blockly.Words['gotify_tooltip'] = {
-    en: 'Send message to gotify',
-    de: 'Sende eine Meldung über gotify',
+    en: 'Send message to gotify. Without a token alias the default token of the instance is used.',
+    de: 'Sende eine Meldung über gotify. Ohne Token-Alias wird das Standard-Token der Instanz verwendet.',
 };
 Blockly.Words['gotify_help'] = {
     en: 'https://github.com/ThomasPohl/ioBroker.gotify/blob/main/README.md',
@@ -40,6 +41,8 @@ Blockly.Sendto.blocks['gotify'] =
     '     <value name="TITLE">' +
     '     </value>' +
     '     <value name="PRIORITY">' +
+    '     </value>' +
+    '     <value name="ALIAS">' +
     '     </value>' +
     '</block>';
 
@@ -91,6 +94,14 @@ Blockly.Blocks['gotify'] = {
             input.connection._optional = true;
         }
 
+        var aliasInput = this.appendValueInput('ALIAS')
+            .setCheck('String')
+            .appendField(Blockly.Translate('gotify_alias'));
+
+        if (aliasInput.connection) {
+            aliasInput.connection._optional = true;
+        }
+
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
@@ -114,6 +125,11 @@ var gotifyGenerator = function (block) {
     var value = Blockly.JavaScript.valueToCode(block, 'TITLE', Blockly.JavaScript.ORDER_ATOMIC);
     if (value) {
         text += `   title: ${value},\n`;
+    }
+
+    var alias = Blockly.JavaScript.valueToCode(block, 'ALIAS', Blockly.JavaScript.ORDER_ATOMIC);
+    if (alias) {
+        text += `   alias: ${alias},\n`;
     }
 
     var format = block.getFieldValue('FORMAT');
