@@ -2,6 +2,8 @@
     "Main settings": "Adaptereinstellungen für gotify",
     "Url": "Url",
     "gotify adapter settings": "Adaptereinstellungen für gotify",
+    "timeout": "Anfrage-Timeout (ms)",
+    "timeoutHelp": "Timeout in Millisekunden für Anfragen an den Gotify-Server (Standard: 5000)",
     "token": "Anwendungstoken",
     "tokenHelp": "Token der in Gotify erstellten Anwendung. Sie können eine neue Anwendung in der Gotify-Weboberfläche erstellen.",
     "url": "URL",

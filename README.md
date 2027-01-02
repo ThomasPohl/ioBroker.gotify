@@ -23,6 +23,7 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 -->
 ### **WORK IN PROGRESS**
 
+- (CCMKCCMK) The request timeout is configurable (default 5 s), and sending is retried up to 2 times on network errors and HTTP 5xx
 - (Thomas Pohl) The token is no longer encrypted again on every start on systems with an old system secret
 - (Thomas Pohl) Notification-manager messages use the priority of their severity instead of always 4
 - (Thomas Pohl) A message only counts as sent if Gotify confirms it, and the token is not sent to other hosts by redirects
@@ -81,8 +82,11 @@ Send push notifications from [ioBroker](https://iobroker.net/) to [Gotify](https
 - Create a new instance of the adapter
 - Enter the URL of your Gotify server, e.g. `http://gotify.example.com:8080`
 - Enter the token of the previously created application
+- Optionally adjust **Request timeout (ms)** (default: `5000` ms)
 
 The token is stored encrypted.
+
+If sending a message fails due to a network error or an HTTP `5xx` response, the adapter retries up to 2 times with exponential backoff. Note that a message can arrive more than once if the Gotify server accepts the request but responds only after the timeout expires; this trade-off is intentional because a duplicate notification is preferable to a lost alarm.
 
 ## Usage
 

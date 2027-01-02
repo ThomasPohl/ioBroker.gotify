@@ -2,6 +2,8 @@
     "Main settings": "Gotify 的适配器设置",
     "Url": "网址",
     "gotify adapter settings": "gotify 的适配器设置",
+    "timeout": "请求超时时间（毫秒）",
+    "timeoutHelp": "向 Gotify 服务器发送请求的超时时间（毫秒，默认：5000）",
     "token": "应用令牌",
     "tokenHelp": "在 Gotify 中创建的应用程序的令牌。您可以在 Gotify Web 界面中创建新应用程序。",
     "url": "网址",

@@ -25,6 +25,10 @@ var utils = __toESM(require("@iobroker/adapter-core"));
 var import_axios = __toESM(require("axios"));
 var import_help = require("./lib/help");
 const NOT_GOTIFY = "Unexpected response, the URL does not seem to belong to a Gotify server";
+const DEFAULT_TIMEOUT_MS = 5e3;
+const MAX_TIMEOUT_MS = 2147483647;
+const MAX_SEND_RETRIES = 2;
+const INITIAL_RETRY_DELAY_MS = 500;
 class GotifyError extends Error {
 }
 class Gotify extends utils.Adapter {
@@ -33,6 +37,8 @@ class Gotify extends utils.Adapter {
       ...options,
       name: "gotify"
     });
+    this.unloaded = false;
+    this.pendingRetryWaits = /* @__PURE__ */ new Map();
     this.on("ready", this.onReady.bind(this));
     this.on("message", this.onMessage.bind(this));
     this.on("unload", this.onUnload.bind(this));
@@ -85,6 +91,12 @@ class Gotify extends utils.Adapter {
    */
   onUnload(callback) {
     try {
+      this.unloaded = true;
+      for (const [timer, cancel] of [...this.pendingRetryWaits]) {
+        clearTimeout(timer);
+        cancel();
+      }
+      this.pendingRetryWaits.clear();
       callback();
     } catch (e) {
       this.log.error(`Error during unload: ${JSON.stringify(e)}`);
@@ -148,31 +160,36 @@ class Gotify extends utils.Adapter {
   }
   async sendMessage(message) {
     const token = message.token || this.config.token;
-    if (this.config.url && token) {
-      const text = this.toText(message.message);
-      if (!text) {
-        await this.setState("info.lastError", "Message is empty", true);
-        this.log.error("Cannot send notification: the message is empty");
-        return false;
+    if (!this.config.url || !token) {
+      await this.setState("info.connection", false, true);
+      await this.setState("info.lastError", "Gotify is not configured", true);
+      this.log.error("Cannot send notification while Gotify is not configured");
+      return false;
+    }
+    const text = this.toText(message.message);
+    if (!text) {
+      await this.setState("info.lastError", "Message is empty", true);
+      this.log.error("Cannot send notification: the message is empty");
+      return false;
+    }
+    const url = `${this.config.url.replace(/\/+$/, "")}/message`;
+    const payload = {
+      title: this.toText(message.title),
+      message: text,
+      priority: this.toPriority(message.priority),
+      extras: {
+        "client::display": {
+          contentType: message.contentType
+        }
       }
+    };
+    let lastError;
+    for (let attempt = 0; attempt <= MAX_SEND_RETRIES; attempt++) {
       try {
-        const response = await import_axios.default.post(
-          `${this.config.url.replace(/\/+$/, "")}/message`,
-          {
-            title: this.toText(message.title),
-            message: text,
-            priority: this.toPriority(message.priority),
-            extras: {
-              "client::display": {
-                contentType: message.contentType
-              }
-            }
-          },
-          {
-            ...this.getRequestOptions("POST"),
-            headers: { "X-Gotify-Key": token }
-          }
-        );
+        const response = await import_axios.default.post(url, payload, {
+          ...this.getRequestOptions("POST"),
+          headers: { "X-Gotify-Key": token }
+        });
         if (typeof response.data?.id !== "number") {
           throw new GotifyError(NOT_GOTIFY);
         }
@@ -182,18 +199,25 @@ class Gotify extends utils.Adapter {
         this.log.debug("Successfully sent message to gotify");
         return true;
       } catch (error) {
-        const errorMessage = this.getSafeErrorMessage(error);
-        await this.setState("info.connection", this.isRejectedMessage(error), true);
-        await this.setState("info.lastError", errorMessage, true);
-        this.log.error(`Error while sending message to gotify: ${errorMessage}`);
-        return false;
+        lastError = error;
+        if (attempt < MAX_SEND_RETRIES && this.isRetryableError(error)) {
+          const delayMs = INITIAL_RETRY_DELAY_MS * 2 ** attempt;
+          this.log.debug(
+            `Sending message to gotify failed (${this.getSafeErrorMessage(error)}), retrying in ${delayMs} ms`
+          );
+          if (await this.waitForRetry(delayMs)) {
+            continue;
+          }
+          return false;
+        }
+        break;
       }
-    } else {
-      await this.setState("info.connection", false, true);
-      await this.setState("info.lastError", "Gotify is not configured", true);
-      this.log.error("Cannot send notification while Gotify is not configured");
-      return false;
     }
+    const errorMessage = this.getSafeErrorMessage(lastError);
+    await this.setState("info.connection", this.isRejectedMessage(lastError), true);
+    await this.setState("info.lastError", errorMessage, true);
+    this.log.error(`Error while sending message to gotify: ${errorMessage}`);
+    return false;
   }
   /**
    * Follows redirects only if the request still reaches the configured host with the same method. Otherwise the
@@ -204,13 +228,41 @@ class Gotify extends utils.Adapter {
   getRequestOptions(method) {
     const { hostname } = new URL(this.config.url);
     return {
-      timeout: 1e3,
+      timeout: this.getRequestTimeout(),
       beforeRedirect: (options) => {
         if (new URL(options.href).hostname !== hostname || options.method !== method) {
           throw new Error("Redirect refused");
         }
       }
     };
+  }
+  getRequestTimeout() {
+    const timeout = Math.round(Number(this.config.timeout));
+    if (Number.isFinite(timeout) && timeout > 0 && timeout <= MAX_TIMEOUT_MS) {
+      return timeout;
+    }
+    return DEFAULT_TIMEOUT_MS;
+  }
+  isRetryableError(error) {
+    if (!import_axios.default.isAxiosError(error) || error.code === "ERR_FR_REDIRECTION_FAILURE" || import_axios.default.isCancel(error)) {
+      return false;
+    }
+    if (error.response) {
+      return error.response.status >= 500 && error.response.status < 600;
+    }
+    return true;
+  }
+  waitForRetry(delayMs) {
+    if (this.unloaded) {
+      return Promise.resolve(false);
+    }
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.pendingRetryWaits.delete(timer);
+        resolve(!this.unloaded);
+      }, delayMs);
+      this.pendingRetryWaits.set(timer, () => resolve(false));
+    });
   }
   toText(value) {
     if (value === void 0 || value === null) {
